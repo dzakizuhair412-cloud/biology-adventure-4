@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ekspedisi Hutan Biologi — 3D POV</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
+    body {
+      background: #07130b;
+      color: #e6f4ea;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+      gap: 12px;
+    }
+    .game-shell {
+      width: 100%;
+      max-width: 760px;
+      background: #0d2013;
+      border: 2px solid #3d7d4a;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.7);
+    }
+    .hud {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 12px 18px;
+      background: rgba(0, 0, 0, 0.5);
+      border-bottom: 1px solid #3d7d4a;
+      font-size: 13px;
+      font-weight: bold;
+    }
+    .scene-3d {
+      position: relative;
+      height: 170px;
+      perspective: 620px;
+      background: linear-gradient(180deg, #09170d 0%, #15331c 65%, #0a1a0e 100%);
+      border-bottom: 1px solid #2b5c35;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .room-box {
+      position: relative;
+      width: 240px;
+      height: 125px;
+      transform-style: preserve-3d;
+      transition: transform 0.55s ease;
+    }
+    .face {
+      position: absolute;
+      border: 1px solid rgba(110, 196, 126, 0.28);
+    }
+    .wall-back {
+      width: 240px;
+      height: 125px;
+      background: linear-gradient(180deg, #16381e, #0e2413);
+      transform: translateZ(-120px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      letter-spacing: 1px;
+      color: #a7d7b1;
+      text-align: center;
+      padding: 8px;
+    }
+    .wall-left {
+      width: 240px;
+      height: 125px;
+      background: linear-gradient(90deg, #0b1c0f, #183d21);
+      transform: rotateY(90deg) translateZ(-120px);
+    }
+    .wall-right {
+      width: 240px;
+      height: 125px;
+      background: linear-gradient(270deg, #0b1c0f, #183d21);
+      transform: rotateY(-90deg) translateZ(-120px);
+    }
+    .floor {
+      width: 240px;
+      height: 240px;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(56, 128, 70, 0.22) 0px,
+        rgba(56, 128, 70, 0.22) 2px,
+        transparent 2px,
+        transparent 30px
+      ), #132e19;
+      transform: rotateX(90deg) translateZ(-5px);
+    }
+    .crate-3d {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      width: 44px;
+      height: 36px;
+      margin-left: -22px;
+      background: #4e341d;
+      border: 2px solid #9c6b3b;
+      border-radius: 4px;
+      transform: translateZ(-55px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: bold;
+      color: #fde68a;
+      transition: transform 0.35s ease, opacity 0.35s ease;
+    }
+    .crate-3d.visible { display: flex; }
+    .crate-3d.open {
+      transform: translateZ(-55px) translateY(-10px) scale(1.08);
+      border-color: #86efac;
+      color: #86efac;
+    }
+    .panel {
+      padding: 22px;
+      min-height: 270px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+    }
+    .badge {
+      display: inline-block;
+      background: #255930;
+      color: #dcfce7;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      margin-bottom: 10px;
+    }
+    h1, h2 { margin-bottom: 10px; line-height: 1.3; font-size: 20px; }
+    p { margin-bottom: 14px; line-height: 1.55; color: #cce8d2; max-width: 600px; font-size: 14px; }
+    .options {
+      width: 100%;
+      max-width: 560px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 6px;
+    }
+    @media (max-width: 520px) {
+      .options { grid-template-columns: 1fr; }
+    }
+    input[type="text"] {
+      width: 100%;
+      max-width: 360px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid #4fa862;
+      background: #09170d;
+      color: #f0fdf4;
+      font-size: 15px;
+      text-align: center;
+      margin-bottom: 10px;
+    }
+    button {
+      background: #1d4d28;
+      color: #f0fdf4;
+      border: 1px solid #4fa862;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 14px;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+    button:hover:not(:disabled) { background: #2c6d3b; }
+    button:active:not(:disabled) { transform: scale(0.98); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-next { margin-top: 12px; background: #367d44; }
+    .feedback {
+      margin-top: 12px;
+      font-size: 13px;
+      font-weight: bold;
+      min-height: 20px;
+    }
+    .ok { color: #86efac; }
+    .bad { color: #fca5a5; }
+    .error-box {
+      width: 100%;
+      max-width: 560px;
+      background: rgba(127, 29, 29, 0.35);
+      border: 1px solid #f87171;
+      color: #fecaca;
+      padding: 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      text-align: left;
+      margin-top: 8px;
+    }
+    .controls-bar {
+      width: 100%;
+      max-width: 760px;
+      background: #0d2013;
+      border: 2px solid #3d7d4a;
+      border-radius: 12px;
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .abc-group { display: flex; flex-wrap: wrap; gap: 8px; }
+    .status-note { font-size: 12px; color: #a7d7b1; }
+  </style>
+</head>
+<body>
+  <div class="game-shell">
+    <div class="hud">
+      <span id="hud-pos">Posisi: Pintu Hutan</span>
+      <span id="hud-fatigue">Capek: 0/100</span>
+      <span id="hud-supplies">Minum: 3 | Makan: 2</span>
+      <span id="hud-score">Skor: 0</span>
+    </div>
+
+    <div class="scene-3d">
+      <div class="room-box" id="room-box">
+        <div class="face wall-back" id="back-sign">JALUR HUTAN</div>
+        <div class="face wall-left"></div>
+        <div class="face wall-right"></div>
+        <div class="face floor"></div>
+        <div class="crate-3d" id="crate-3d">KOTAK</div>
+      </div>
+    </div>
+
+    <div class="panel" id="panel"></div>
+  </div>
+
+  <div class="controls-bar">
+    <div class="abc-group">
+      <button type="button" id="btn-a">Tombol A: Minum</button>
+      <button type="button" id="btn-b">Tombol B: Makan</button>
+      <button type="button" id="btn-c" disabled>Tombol C: Buka Kotak</button>
+    </div>
+    <div class="status-note" id="status-note">Dekati kotak di pos lalu tekan Tombol C.</div>
+  </div>
+
+  <script>
+    const QUESTIONS_PER_POS = 5;
+
+    const questionBank = [
+      {
+        nama: "Pos 1 — Pinggir Hutan",
+        belok: "rotateY(10deg) translateZ(10px)",
+        sign: "POS 1 • PINGGIR HUTAN",
+        soal: [
+          { q: "Makhluk hidup bernapas untuk memperoleh...", opts: ["Oksigen", "Nitrogen"], ans: 0 },
+          { q: "Bagian tumbuhan yang menyerap air dari tanah adalah...", opts: ["Akar", "Bunga"], ans: 0 },
+          { q: "Hewan pemakan tumbuhan disebut...", opts: ["Herbivora", "Karnivora"], ans: 0 },
+          { q: "Penyesuaian diri makhluk hidup terhadap lingkungan disebut...", opts: ["Adaptasi", "Ekskresi"], ans: 0 },
+          { q: "Proses tumbuhan hijau membuat makanan sendiri disebut...", opts: ["Fotosintesis", "Fermentasi"], ans: 0 },
+          { q: "Pertambahan tinggi dan ukuran tubuh disebut...", opts: ["Tumbuh", "Iritabilitas"], ans: 0 },
+          { q: "Tempat utama berlangsungnya fotosintesis adalah...", opts: ["Daun", "Akar"], ans: 0 },
+          { q: "Hewan pemakan daging disebut...", opts: ["Herbivora", "Karnivora"], ans: 1 },
+          { q: "Kepekaan makhluk hidup terhadap rangsangan disebut...", opts: ["Iritabilitas", "Transpirasi"], ans: 0 },
+          { q: "Hewan pemakan tumbuhan sekaligus hewan disebut...", opts: ["Herbivora", "Omnivora"], ans: 1 }
+        ]
+      },
+      {
+        nama: "Pos 2 — Jalur Rimbun",
+        belok: "rotateY(-14deg) translateZ(18px)",
+        sign: "POS 2 • JALUR RIMBUN",
+        soal: [
+          { q: "Unit struktural dan fungsional terkecil makhluk hidup adalah...", opts: ["Sel", "Jaringan"], ans: 0 },
+          { q: "Organel sel tumbuhan yang mengandung klorofil adalah...", opts: ["Kloroplas", "Lisosom"], ans: 0 },
+          { q: "Bagian sel yang mengatur aktivitas sel adalah...", opts: ["Nukleus", "Dinding sel"], ans: 0 },
+          { q: "Jaringan pengangkut air dari akar ke daun adalah...", opts: ["Xilem", "Floem"], ans: 0 },
+          { q: "Organel penghasil energi utama pada sel adalah...", opts: ["Mitokondria", "Vakuola"], ans: 0 },
+          { q: "Jaringan pengangkut hasil fotosintesis ke seluruh tubuh adalah...", opts: ["Xilem", "Floem"], ans: 1 },
+          { q: "Sel tanpa membran inti disebut sel...", opts: ["Eukariotik", "Prokariotik"], ans: 1 },
+          { q: "Bagian terluar yang memberi bentuk kaku pada sel tumbuhan adalah...", opts: ["Dinding sel", "Ribosom"], ans: 0 },
+          { q: "Kumpulan sel dengan bentuk dan fungsi sama disebut...", opts: ["Organ", "Jaringan"], ans: 1 },
+          { q: "Organel yang berperan dalam sintesis protein adalah...", opts: ["Ribosom", "Sentriol"], ans: 0 }
+        ]
+      },
+      {
+        nama: "Pos 3 — Tengah Hutan",
+        belok: "rotateY(14deg) translateZ(24px)",
+        sign: "POS 3 • TENGAH HUTAN",
+        soal: [
+          { q: "Dalam rantai makanan, tumbuhan hijau berperan sebagai...", opts: ["Produsen", "Konsumen II"], ans: 0 },
+          { q: "Hubungan saling menguntungkan pada lumut kerak disebut simbiosis...", opts: ["Mutualisme", "Parasitisme"], ans: 0 },
+          { q: "Gas yang dilepaskan tumbuhan saat fotosintesis adalah...", opts: ["Oksigen", "Metana"], ans: 0 },
+          { q: "Organisme pengurai sisa makhluk hidup menjadi zat hara adalah...", opts: ["Dekomposer", "Herbivora"], ans: 0 },
+          { q: "Komponen abiotik dalam ekosistem hutan adalah...", opts: ["Cahaya matahari", "Jamur"], ans: 0 },
+          { q: "Satu pihak untung dan pihak lain dirugikan disebut...", opts: ["Mutualisme", "Parasitisme"], ans: 1 },
+          { q: "Pemakan langsung produsen pada rantai makanan disebut...", opts: ["Konsumen I", "Konsumen puncak"], ans: 0 },
+          { q: "Kumpulan beberapa populasi yang saling berinteraksi disebut...", opts: ["Komunitas", "Individu"], ans: 0 },
+          { q: "Tumbuhan menempel pada pohon tanpa merugikannya adalah...", opts: ["Komensalisme", "Predasi"], ans: 0 },
+          { q: "Sumber energi utama bagi hampir seluruh ekosistem adalah...", opts: ["Matahari", "Angin"], ans: 0 }
+        ]
+      },
+      {
+        nama: "Pos 4 — Puncak & Finish",
+        belok: "rotateY(-10deg) translateZ(30px)",
+        sign: "POS 4 • GARIS FINISH",
+        soal: [
+          { q: "Pertukaran oksigen dan karbon dioksida di paru-paru terjadi di...", opts: ["Alveolus", "Trakea"], ans: 0 },
+          { q: "Pembuluh darah yang membawa darah keluar dari jantung adalah...", opts: ["Arteri", "Vena"], ans: 0 },
+          { q: "Unit pewarisan sifat dari induk ke keturunan disebut...", opts: ["Gen", "Enzim"], ans: 0 },
+          { q: "Enzim di lambung yang memecah protein adalah...", opts: ["Pepsin", "Amilase"], ans: 0 },
+          { q: "Bagian otak yang menjaga keseimbangan tubuh adalah...", opts: ["Otak kecil (serebelum)", "Sumsum lanjutan"], ans: 0 },
+          { q: "Komponen darah yang melawan infeksi kuman adalah...", opts: ["Sel darah merah", "Sel darah putih"], ans: 1 },
+          { q: "Organ manusia yang menyaring darah dan menghasilkan urine adalah...", opts: ["Ginjal", "Hati"], ans: 0 },
+          { q: "Alel yang selalu tampak fenotipnya disebut alel...", opts: ["Resesif", "Dominan"], ans: 1 },
+          { q: "Tempat utama penyerapan sari makanan di pencernaan adalah...", opts: ["Usus halus", "Kerongkongan"], ans: 0 },
+          { q: "Ruang jantung yang memompa darah kaya oksigen ke tubuh adalah...", opts: ["Serambi kanan", "Bilik kiri"], ans: 1 }
+        ]
+      }
+    ];
+
+    const crossroadBank = [
+      {
+        topik: "Sistem Saraf",
+        q: "Sel saraf yang menghantarkan impuls listrik dalam tubuh disebut...",
+        answers: ["neuron", "sel saraf"],
+        safeDir: "kiri",
+        hintAfterAnswer: "Jalur berliku aman mengarah ke Jalan Kiri."
+      },
+      {
+        topik: "Sistem Saraf",
+        q: "Respons cepat otomatis tanpa melalui pengolahan sadar di otak disebut gerak...",
+        answers: ["refleks", "gerak refleks"],
+        safeDir: "kanan",
+        hintAfterAnswer: "Jalur berliku aman mengarah ke Jalan Kanan."
+      },
+      {
+        topik: "Sistem Imun",
+        q: "Protein khusus yang dibentuk tubuh untuk melawan antigen atau patogen disebut...",
+        answers: ["antibodi", "imunoglobulin"],
+        safeDir: "kiri",
+        hintAfterAnswer: "Jalur menanjak yang lebih landai berada di Jalan Kiri."
+      },
+      {
+        topik: "Sistem Imun",
+        q: "Sel darah putih utama yang berperan dalam pertahanan spesifik tubuh disebut...",
+        answers: ["limfosit", "sel limfosit"],
+        safeDir: "kanan",
+        hintAfterAnswer: "Jalur setapak yang lebih rata berada di Jalan Kanan."
+      },
+      {
+        topik: "Hormon",
+        q: "Hormon yang dihasilkan pankreas untuk menurunkan kadar gula darah disebut...",
+        answers: ["insulin", "hormon insulin"],
+        safeDir: "kiri",
+        hintAfterAnswer: "Jalur melintasi aliran air yang aman ada di Jalan Kiri."
+      },
+      {
+        topik: "Hormon",
+        q: "Hormon yang dilepaskan saat tubuh siaga atau menghadapi tekanan disebut...",
+        answers: ["adrenalin", "epinefrin", "hormon adrenalin"],
+        safeDir: "kanan",
+        hintAfterAnswer: "Jalur melintasi punggung bukit yang aman ada di Jalan Kanan."
+      }
+    ];
+
+    let activePosQuestions = [];
+    let activeCrossroads = [];
+    let posIdx = 0;
+    let qIdx = 0;
+    let fatigue = 0;
+    let drinks = 3;
+    let foods = 2;
+    let score = 0;
+    let nearCrate = false;
+    let crateOpened = false;
+    let currentFeedbackEl = null;
+
+    const els = {};
+
+    function cacheElements() {
+      const ids = [
+        "hud-pos", "hud-fatigue", "hud-supplies", "hud-score",
+        "room-box", "back-sign", "crate-3d", "panel",
+        "btn-a", "btn-b", "btn-c", "status-note"
+      ];
+      for (const id of ids) {
+        const node = document.getElementById(id);
+        if (!node) throw new Error(`Elemen wajib tidak ditemukan: #${id}`);
+        els[id] = node;
+      }
+    }
+
+    function reportError(message, detail = "") {
+      console.error("[Game Error]", message, detail);
+      if (els["status-note"]) {
+        els["status-note"].textContent = "Terjadi kendala pada game. Cek detail error di panel.";
+      }
+      if (els.panel) {
+        els.panel.innerHTML = `
+          <div class="badge">PENANGANAN ERROR</div>
+          <h2>Game Mengalami Gangguan Teknis</h2>
+          <p>Pesan error berikut membantu mengecek masalah saat diuji di browser atau GitHub Pages:</p>
+          <div class="error-box">
+            <strong>Pesan:</strong> ${escapeHtml(message)}<br>
+            ${detail ? `<strong>Detail:</strong> ${escapeHtml(String(detail))}` : ""}
+          </div>
+          <button type="button" class="btn-next" id="btn-reload-safe">Muat Ulang Intro</button>
+        `;
+        const reloadBtn = document.getElementById("btn-reload-safe");
+        if (reloadBtn) {
+          reloadBtn.addEventListener("click", () => {
+            try { showIntro(); } catch (err) { console.error(err); }
+          });
+        }
+      }
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function validateGameData() {
+      if (!Array.isArray(questionBank) || questionBank.length === 0) {
+        throw new Error("questionBank kosong atau bukan array.");
+      }
+      questionBank.forEach((pos, pIndex) => {
+        if (!Array.isArray(pos.soal) || pos.soal.length < QUESTIONS_PER_POS) {
+          throw new Error(`Pos ke-${pIndex + 1} memiliki soal kurang dari ${QUESTIONS_PER_POS}.`);
+        }
+        pos.soal.forEach((item, sIndex) => {
+          if (!Array.isArray(item.opts) || item.opts.length !== 2) {
+            throw new Error(`Soal ${sIndex + 1} di Pos ${pIndex + 1} harus memiliki tepat 2 opsi.`);
+          }
+          if (item.ans !== 0 && item.ans !== 1) {
+            throw new Error(`Jawaban (ans) soal ${sIndex + 1} di Pos ${pIndex + 1} harus 0 atau 1.`);
+          }
+        });
+      });
+
+      const neededRoads = questionBank.length - 1;
+      if (!Array.isArray(crossroadBank) || crossroadBank.length < neededRoads) {
+        throw new Error(`crossroadBank membutuhkan minimal ${neededRoads} soal persimpangan.`);
+      }
+      crossroadBank.forEach((road, rIndex) => {
+        if (!Array.isArray(road.answers) || road.answers.length === 0) {
+          throw new Error(`Persimpangan ke-${rIndex + 1} belum memiliki daftar jawaban valid.`);
+        }
+        if (road.safeDir !== "kiri" && road.safeDir !== "kanan") {
+          throw new Error(`Persimpangan ke-${rIndex + 1} memiliki safeDir tidak valid.`);
+        }
+      });
+    }
+
+    function pickRandom(arr, count) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy.slice(0, Math.min(count, copy.length));
+    }
+
+    function updateHud(posText) {
+      if (posText) els["hud-pos"].textContent = `Posisi: ${posText}`;
+      fatigue = Math.max(0, Math.min(100, fatigue));
+      els["hud-fatigue"].textContent = `Capek: ${fatigue}/100`;
+      els["hud-supplies"].textContent = `Minum: ${drinks} | Makan: ${foods}`;
+      els["hud-score"].textContent = `Skor: ${score}`;
+      els["btn-a"].disabled = drinks <= 0 || fatigue === 0;
+      els["btn-b"].disabled = foods <= 0 || fatigue === 0;
+      els["btn-c"].disabled = !(nearCrate && !crateOpened);
+    }
+
+    function setScene(transformStr, signText, showCrate, opened) {
+      els["room-box"].style.transform = transformStr;
+      els["back-sign"].textContent = signText;
+      els["crate-3d"].classList.toggle("visible", Boolean(showCrate));
+      els["crate-3d"].classList.toggle("open", Boolean(opened));
+    }
+
+    function showFeedback(text, isGood) {
+      if (!currentFeedbackEl) return;
+      currentFeedbackEl.textContent = text;
+      currentFeedbackEl.className = `feedback ${isGood ? "ok" : "bad"}`;
+    }
+
+    function pressA() {
+      if (drinks <= 0 || fatigue === 0) return;
+      drinks--;
+      fatigue = Math.max(0, fatigue - 25);
+      updateHud();
+      els["status-note"].textContent = "Kamu minum air bekal. Capek berkurang 25.";
+      showFeedback("Segar! Minum mengurangi capek sebesar 25.", true);
+    }
+
+    function pressB() {
+      if (foods <= 0 || fatigue === 0) return;
+      foods--;
+      fatigue = Math.max(0, fatigue - 40);
+      updateHud();
+      els["status-note"].textContent = "Kamu makan bekal. Capek berkurang 40.";
+      showFeedback("Tenaga pulih! Makan mengurangi capek sebesar 40.", true);
+    }
+
+    function pressC() {
+      if (!(nearCrate && !crateOpened)) return;
+      crateOpened = true;
+      const pos = questionBank[posIdx];
+      setScene(pos.belok, pos.sign, true, true);
+      updateHud();
+      els["status-note"].textContent = "Kotak terbuka! Jawab soal di panel.";
+      showQuestion();
+    }
+
+    function startNewRun() {
+      try {
+        validateGameData();
+        posIdx = 0;
+        qIdx = 0;
+        fatigue = 0;
+        drinks = 3;
+        foods = 2;
+        score = 0;
+        activePosQuestions = questionBank.map(pos => ({
+          nama: pos.nama,
+          soal: pickRandom(pos.pool || pos.soal, QUESTIONS_PER_POS)
+        }));
+        activeCrossroads = pickRandom(crossroadBank, questionBank.length - 1);
+        enterPos();
+      } catch (err) {
+        reportError("Gagal memulai sesi permainan baru.", err && err.message ? err.message : err);
+      }
+    }
+
+    function showIntro() {
+      nearCrate = false;
+      crateOpened = false;
+      setScene("rotateY(0deg) translateZ(0px)", "PINTU HUTAN", false, false);
+      updateHud("Pintu Hutan");
+      els["status-note"].textContent = "A = Minum (3), B = Makan (2), C = Buka Kotak saat di dekat kotak.";
+      currentFeedbackEl = null;
+
+      els.panel.innerHTML = `
+        <div class="badge">POV ORANG PERTAMA • 3D CSS</div>
+        <h1>Ekspedisi Hutan Biologi</h1>
+        <p>Capai <strong>Pos 4</strong> melalui lintasan berbelok dan persimpangan 2 jalan. Salah jawab menambah <strong>Capek</strong>; gunakan <strong>Minum (A)</strong> dan <strong>Makan (B)</strong>, lalu buka kotak di dekatmu dengan <strong>Tombol C</strong>.</p>
+        <button type="button" id="btn-start-game">Mulai Berjalan ke Hutan</button>
+      `;
+
+      const startBtn = document.getElementById("btn-start-game");
+      if (startBtn) {
+        startBtn.addEventListener("click", startNewRun);
+      }
+    }
+
+    function enterPos() {
+      if (fatigue >= 100) return showGameOver();
+      qIdx = 0;
+      nearCrate = false;
+      crateOpened = false;
+      const pos = questionBank[posIdx];
+      setScene(pos.belok, pos.sign, true, false);
+      updateHud(pos.nama);
+      els["status-note"].textContent = "Kamu melihat kotak di jalur. Mendekatlah lalu tekan Tombol C.";
+      currentFeedbackEl = null;
+
+      els.panel.innerHTML = `
+        <div class="badge">${escapeHtml(pos.nama)}</div>
+        <h2>Jalur Berbelok Menuju ${escapeHtml(pos.nama)}</h2>
+        <p>Di depanmu tampak sebuah kotak tertutup di pinggir jalur hutan. Dekati kotaknya terlebih dahulu agar <strong>Tombol C</strong> dapat membukanya.</p>
+        <button type="button" id="btn-approach">Mendekat ke Kotak</button>
+        <div class="feedback" id="fb"></div>
+      `;
+      currentFeedbackEl = document.getElementById("fb");
+
+      const approachBtn = document.getElementById("btn-approach");
+      if (approachBtn) {
+        approachBtn.addEventListener("click", () => {
+          nearCrate = true;
+          updateHud();
+          els["status-note"].textContent = "Kamu sudah di dekat kotak! Tekan Tombol C atau huruf C.";
+          showFeedback("Kamu berada di dekat kotak. Tekan Tombol C untuk membuka kotak.", true);
+        });
+      }
+    }
+
+    function showQuestion() {
+      if (fatigue >= 100) return showGameOver();
+      const pos = activePosQuestions[posIdx];
+      const item = pos.soal[qIdx];
+      updateHud(`${pos.nama} (${qIdx + 1}/${QUESTIONS_PER_POS})`);
+
+      els.panel.innerHTML = `
+        <div class="badge">${escapeHtml(pos.nama)} — Soal ${qIdx + 1}/${QUESTIONS_PER_POS}</div>
+        <h2>${escapeHtml(item.q)}</h2>
+        <div class="options" id="opts"></div>
+        <div class="feedback" id="fb"></div>
+      `;
+      currentFeedbackEl = document.getElementById("fb");
+
+      const optsContainer = document.getElementById("opts");
+      item.opts.forEach((opt, i) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = opt;
+        btn.addEventListener("click", () => checkPosAnswer(i));
+        optsContainer.appendChild(btn);
+      });
+    }
+
+    function checkPosAnswer(choice) {
+      const item = activePosQuestions[posIdx].soal[qIdx];
+      document.querySelectorAll("#opts button").forEach(b => { b.disabled = true; });
+
+      if (choice === item.ans) {
+        score += 10;
+        showFeedback("Jawaban tepat! +10 skor.", true);
+      } else {
+        fatigue += 20;
+        showFeedback("Kurang tepat! Capek bertambah +20.", false);
+      }
+      updateHud();
+      if (fatigue >= 100) return showGameOver();
+
+      const nextBtn = document.createElement("button");
+      nextBtn.type = "button";
+      nextBtn.className = "btn-next";
+      nextBtn.textContent = qIdx < QUESTIONS_PER_POS - 1 ? "Soal Berikutnya" : "Berjalan Menyusuri Hutan";
+      nextBtn.addEventListener("click", () => {
+        if (qIdx < QUESTIONS_PER_POS - 1) {
+          qIdx++;
+          showQuestion();
+        } else if (posIdx < questionBank.length - 1) {
+          showCrossroad();
+        } else {
+          showFinish();
+        }
+      });
+      els.panel.appendChild(nextBtn);
+    }
+
+    function showCrossroad() {
+      nearCrate = false;
+      crateOpened = false;
+      const road = activeCrossroads[posIdx];
+      setScene("rotateY(0deg) translateZ(12px)", "PERSIMPANGAN 2 JALAN", false, false);
+      updateHud("Persimpangan Hutan");
+      els["status-note"].textContent = "Jawab soal isian singkat (Saraf / Imun / Hormon) lalu pilih arah jalan.";
+
+      els.panel.innerHTML = `
+        <div class="badge">PERSIMPANGAN • ${escapeHtml(road.topik.toUpperCase())}</div>
+        <h2>${escapeHtml(road.q)}</h2>
+        <p>Ketik jawaban singkatmu untuk mendapatkan petunjuk arah sebelum memilih 2 jalan berlawanan:</p>
+        <input type="text" id="short-ans" placeholder="Ketik jawaban singkat..." autocomplete="off">
+        <br>
+        <button type="button" id="btn-check-road">Cek Petunjuk Arah</button>
+        <div class="feedback" id="fb"></div>
+        <div class="options" id="path-opts" style="display:none; margin-top:14px;">
+          <button type="button" id="btn-path-left">Pilih Jalan Kiri</button>
+          <button type="button" id="btn-path-right">Pilih Jalan Kanan</button>
+        </div>
+      `;
+      currentFeedbackEl = document.getElementById("fb");
+
+      document.getElementById("btn-check-road").addEventListener("click", verifyShortAnswer);
+      document.getElementById("btn-path-left").addEventListener("click", () => choosePath("kiri"));
+      document.getElementById("btn-path-right").addEventListener("click", () => choosePath("kanan"));
+    }
+
+    function verifyShortAnswer() {
+      const road = activeCrossroads[posIdx];
+      const inputEl = document.getElementById("short-ans");
+      const checkBtn = document.getElementById("btn-check-road");
+      const raw = inputEl.value.trim().toLowerCase();
+
+      if (!raw) {
+        showFeedback("Isi jawaban singkat terlebih dahulu.", false);
+        return;
+      }
+
+      const isCorrect = road.answers.some(ans => raw === ans || raw.includes(ans));
+      inputEl.disabled = true;
+      checkBtn.disabled = true;
+
+      if (isCorrect) {
+        score += 15;
+        showFeedback(`Jawaban benar (+15 skor)! Petunjuk: ${road.hintAfterAnswer}`, true);
+      } else {
+        fatigue += 15;
+        showFeedback("Jawaban kurang tepat (+15 capek). Kamu tetap bisa memilih jalan, tapi risikonya lebih besar.", false);
+      }
+      updateHud();
+      if (fatigue >= 100) return showGameOver();
+
+      document.getElementById("path-opts").style.display = "grid";
+    }
+
+    function choosePath(dir) {
+      const road = activeCrossroads[posIdx];
+      document.querySelectorAll("#path-opts button").forEach(b => { b.disabled = true; });
+      const turnTransform = dir === "kiri" ? "rotateY(22deg) translateZ(20px)" : "rotateY(-22deg) translateZ(20px)";
+      setScene(turnTransform, dir === "kiri" ? "JALUR KIRI" : "JALUR KANAN", false, false);
+
+      if (dir === road.safeDir) {
+        showFeedback(`Kamu mengambil Jalan ${dir.toUpperCase()} dan jalur menuju Pos ${posIdx + 2} terbuka lancar!`, true);
+      } else {
+        fatigue += 15;
+        showFeedback(`Jalan ${dir.toUpperCase()} berliku dan melelahkan! Capek bertambah +15.`, false);
+      }
+      updateHud();
+      if (fatigue >= 100) return showGameOver();
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn-next";
+      btn.textContent = `Masuk ke Pos ${posIdx + 2}`;
+      btn.addEventListener("click", () => {
+        posIdx++;
+        enterPos();
+      });
+      els.panel.appendChild(btn);
+    }
+
+    function showFinish() {
+      nearCrate = false;
+      crateOpened = false;
+      setScene("rotateY(0deg) translateZ(36px)", "FINISH TERCAPAI!", false, false);
+      updateHud("Garis Finish (Pos 4)");
+      els["status-note"].textContent = "Ekspedisi tuntas di Pos 4!";
+      currentFeedbackEl = null;
+
+      els.panel.innerHTML = `
+        <div class="badge">GARIS FINISH • POS 4</div>
+        <h1>Selamat! Kamu Sampai di Garis Finish</h1>
+        <p>Seluruh 4 pos dan persimpangan hutan Biologi berhasil dilewati.<br>Skor Akhir: <strong>${score}</strong> | Capek: <strong>${fatigue}/100</strong> | Sisa Bekal: <strong>${drinks} Minum, ${foods} Makan</strong></p>
+        <button type="button" id="btn-replay-win">Main Lagi (Acak Baru)</button>
+      `;
+      document.getElementById("btn-replay-win").addEventListener("click", startNewRun);
+    }
+
+    function showGameOver() {
+      nearCrate = false;
+      crateOpened = false;
+      updateHud("Kelelahan (100/100)");
+      els["status-note"].textContent = "Capek mencapai 100. Mulai ulang untuk mencoba lagi.";
+      currentFeedbackEl = null;
+
+      els.panel.innerHTML = `
+        <div class="badge">TERLALU CAPEK</div>
+        <h1>Kamu Kelelahan di Tengah Hutan</h1>
+        <p>Rasa capekmu mencapai 100/100 sebelum garis finish.<br>Skor: <strong>${score}</strong></p>
+        <button type="button" id="btn-replay-lose">Coba Lagi</button>
+      `;
+      document.getElementById("btn-replay-lose").addEventListener("click", startNewRun);
+    }
+
+    window.addEventListener("error", (event) => {
+      reportError(event.message || "Error tidak dikenal pada skrip.", `${event.filename || ""}:${event.lineno || ""}`);
+    });
+
+    window.addEventListener("unhandledrejection", (event) => {
+      reportError("Promise gagal ditangani.", event.reason || "");
+    });
+
+    document.addEventListener("keydown", (e) => {
+      const tag = document.activeElement ? document.activeElement.tagName : "";
+      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      const key = e.key.toLowerCase();
+      if (key === "a") pressA();
+      if (key === "b") pressB();
+      if (key === "c") pressC();
+    });
+
+    window.addEventListener("DOMContentLoaded", () => {
+      try {
+        cacheElements();
+        validateGameData();
+        els["btn-a"].addEventListener("click", pressA);
+        els["btn-b"].addEventListener("click", pressB);
+        els["btn-c"].addEventListener("click", pressC);
+        showIntro();
+      } catch (err) {
+        reportError("Gagal menginisialisasi game.", err && err.message ? err.message : err);
+      }
+    });
+  </script>
+</body>
+</html>
